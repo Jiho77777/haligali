@@ -61,13 +61,17 @@ $('hostBtn').onclick=async()=>{if(!db){toast('Firebase 설정을 먼저 완료�
 $('enterBtn').onclick=async()=>{if(!db){toast('Firebase 설정을 먼저 완료해야 온라인 방에 입장할 수 있어요.');return}let c=$('roomInput').value.trim().toUpperCase();if(c.length!==6)return toast('6자리 코드를 입력하세요.');roomCode=c;isHost=false;roomRef=db.ref('rooms/'+c);let snap=await roomRef.get();if(!snap.exists()||snap.val().status!=='lobby')return toast('방을 찾을 수 없거나 게임이 시작됐어요.');if(Object.keys(snap.val().players||{}).length>=4)return toast('방이 꽉 찼어요. (최대 4명)');await roomRef.child('players/'+myId).set(player());$('roomCode').textContent=roomCode;subscribe();};
 function renderLobby(){if(!roomData)return;$('roomCode').textContent=roomCode;let ps=Object.values(roomData.players||{});$('lobbyPlayers').innerHTML=ps.map(p=>'<p style="font-weight:800">'+p.avatar+' '+esc(p.name)+(p.id===roomData.host?' 👑 호스트':'')+'</p>').join('')+(ps.length<2?'<p class="muted">상대방 입장을 기다리는 중...</p>':'<p>두 명 모두 준비 완료!</p>');$('startBtn').disabled=!isHost||ps.length<2;}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('startBtn').onclick=async()=>{if(!isHost||Object.keys(roomData.players||{}).length<2)return;let ids=Object.keys(roomData.players),deck=[];
-const fruits=['🍎','🍌','🍇','🍓'],counts=[5,3,3,2,1];
-fruits.forEach(f=>counts.forEach((n,i)=>{for(let k=0;k<n;k++)deck.push({fruit:f,count:i+1})}));
-for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
-let ps={};ids.forEach(id=>ps[id]={...roomData.players[id],deck:[],pile:[],score:0});
-deck.forEach((card,i)=>ps[ids[i%ids.length]].deck.push(card));
-await roomRef.update({status:'playing',players:ps,turnPlayerId:ids[0],turn:0,result:''});};ids.forEach(id=>ps[id]={...roomData.players[id],deck:deck.splice(0,30),pile:[],score:0});await roomRef.update({status:'playing',players:ps,turn:0,result:''});};
+$('startBtn').onclick=async()=>{
+ if(!isHost||!roomData||Object.keys(roomData.players||{}).length<2)return;
+ const ids=Object.keys(roomData.players),deck=[];
+ const fruits=['🍎','🍌','🍇','🍓'],counts=[5,3,3,2,1];
+ fruits.forEach(f=>counts.forEach((n,i)=>{for(let k=0;k<n;k++)deck.push({fruit:f,count:i+1})}));
+ for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+ const ps={};
+ ids.forEach(id=>ps[id]={...roomData.players[id],deck:[],pile:[],score:0});
+ deck.forEach((card,i)=>ps[ids[i%ids.length]].deck.push(card));
+ await roomRef.update({status:'playing',players:ps,turnPlayerId:ids[0],turn:0,result:''});
+};
 function renderGame(){
  if(!roomData)return;const players=Object.values(roomData.players||{}),me=roomData.players?.[myId];if(!me)return;
  $('playerSeats').innerHTML=players.map(p=>{const top=(p.pile||[]).slice(-1)[0];return '<div class="seat"><div class="face">'+esc(p.avatar)+'</div><div class="name">'+esc(p.name)+(p.id===roomData.turnPlayerId?' 🔔 차례':'')+'</div><div class="score">'+(p.id===myId?'내 카드 ':'남은 카드 ')+p.deck.length+'</div><div class="hand">'+(top?cardHtml(top):'<span class="muted">공개 카드 없음</span>')+'</div></div>'}).join('');
@@ -78,10 +82,51 @@ function renderGame(){
  $('fruitSum').textContent=Object.entries(sums).map(([fruit,n])=>fruit+' '+n).join(' · ')||'아직 공개된 카드가 없어요';
 }
 function cardHtml(c){return '<div class="playing-card">'+c.fruit+'<small>'+c.count+'개</small></div>'}
-$('flipBtn').onclick=async()=>{if(!roomRef)return;await roomRef.transaction(data=>{if(!data||data.status!=='playing'||data.turnPlayerId!==myId)return;const ids=Object.keys(data.players||{}),me=data.players[myId];if(!me||!me.deck||!me.deck.length)return;const card=me.deck[0];me.deck=me.deck.slice(1);me.pile=[...(me.pile||[]),card];const next=ids[(ids.indexOf(myId)+1)%ids.length];data.turnPlayerId=next;data.turn=(data.turn||0)+1;data.result='';return data;});};await roomRef.update({players,turn:(roomData.turn||0)+1});};
+$('flipBtn').onclick=async()=>{
+ if(!roomRef)return;
+ await roomRef.transaction(data=>{
+  if(!data||data.status!=='playing'||data.turnPlayerId!==myId)return;
+  const ids=Object.keys(data.players||{}),me=data.players[myId];
+  if(!me||!me.deck||!me.deck.length)return;
+  const card=me.deck[0];
+  me.deck=me.deck.slice(1);
+  me.pile=[...(me.pile||[]),card];
+  const next=ids[(ids.indexOf(myId)+1)%ids.length];
+  data.turnPlayerId=next;
+  data.turn=(data.turn||0)+1;
+  data.result='';
+  return data;
+ });
+};
 function hasFive(data=roomData){let sums={};Object.values(data.players||{}).forEach(p=>(p.pile||[]).slice(-1).forEach(card=>sums[card.fruit]=(sums[card.fruit]||0)+card.count));return Object.values(sums).includes(5)}
-$('bellBtn').onclick=async()=>{if(!roomRef||!roomData)return;let won=false,wrong=false;await roomRef.transaction(data=>{if(!data||data.status!=='playing')return;if(hasFive(data)){const winner=data.players[myId];if(!winner)return;Object.values(data.players).forEach(p=>{winner.deck=[...(winner.deck||[]),...(p.pile||[])];p.pile=[]});data.result=winner.name+'이(가) 종을 울렸어요! 공개 카드를 가져갔어요 🎉';won=true}else{wrong=true;data.result='아직 같은 과일 합계가 5개가 아니에요!';const p=data.players[myId];if(p&&p.deck.length)p.deck=p.deck.slice(1)}return data});if(wrong)toast('아직 5개가 아니에요! 카드 1장을 잃었어요.');if(won)toast('정답! 공개 카드를 가져왔어요!')};
-$('bellBtn').onclick=async()=>{if(!roomData||roomData.result)return;let win=hasFive();let ps=roomData.players;if(win){let result=ps[myId].name+'이(가) 벨을 먼저 눌렀어요! 🎉';await roomRef.update({status:'finished',result,winner:myId});coins+=10;save();toast('승리! 코인 10개 획득 🪙')}else{let op=Object.values(ps).find(p=>p.id!==myId);await roomRef.update({result:'아직 합계 5가 아니에요! '+op.name+'에게 기회가 넘어갑니다.'});toast('아직 5개가 아니에요!') }};
+$('bellBtn').onclick=async()=>{
+ if(!roomRef||!roomData)return;
+ let won=false,wrong=false;
+ await roomRef.transaction(data=>{
+  if(!data||data.status!=='playing')return;
+  if(hasFive(data)){
+   const winner=data.players&&data.players[myId];
+   if(!winner)return;
+   let collected=[];
+   Object.values(data.players).forEach(p=>{
+    collected=collected.concat(p.pile||[]);
+    p.pile=[];
+   });
+   winner.deck=[...(winner.deck||[]),...collected];
+   data.result=winner.name+'이(가) 종을 정확히 울렸어요! 상대방의 공개 카드까지 모두 가져갔어요! 🎉';
+   data.lastWinner=myId;
+   won=true;
+  }else{
+   wrong=true;
+   data.result='아직 같은 과일 합계가 5개가 아니에요!';
+   const p=data.players&&data.players[myId];
+   if(p&&p.deck&&p.deck.length)p.deck=p.deck.slice(1);
+  }
+  return data;
+ });
+ if(won){coins+=10;save();toast('정답! 모든 공개 카드 더미를 가져왔어요! 🪙 +10')}
+ else if(wrong)toast('아직 5개가 아니에요! 카드 1장을 잃었어요.');
+};
 $('leaveBtn').onclick=$('exitGameBtn').onclick=async()=>{if(roomRef){if(roomData?.players?.[myId])await roomRef.child('players/'+myId).remove();if(isHost)await roomRef.remove();roomRef=null}show('home')};
 window.addEventListener('beforeunload',()=>{if(roomRef)roomRef.child('players/'+myId).onDisconnect().remove()});
 </script></body></html>
