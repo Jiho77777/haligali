@@ -22,7 +22,7 @@ button,input{font:inherit}button{border:0;border-radius:14px;padding:12px 16px;f
 <div id="joinArea" class="hidden" style="margin-top:12px"><input id="roomInput" class="field" maxlength="6" placeholder="6자리 방 코드" autocomplete="off"><button class="primary" id="enterBtn" style="margin-top:8px;width:100%">입장하기</button></div>
 <div class="panel" style="background:#fff8e8;box-shadow:none"><h2>🧢 내 캐릭터</h2><div class="avatars" id="avatarChoices"></div><p class="muted">캐릭터를 선택하면 다음 게임부터 적용돼요. 승리하면 코인 10개!</p><button id="shopBtn">🛍️ 캐릭터 상점</button></div>
 <div class="rules"><b>게임 방법</b><br>카드를 번갈아 한 장씩 공개해요. 같은 과일의 합이 정확히 5개가 되는 순간 벨을 누르세요! 먼저 누른 사람이 승리해요. 잘못 누르면 상대가 카드를 가져가요.</div>
-<p class="muted" id="connectionNote">온라인 대전을 위해 Firebase 설정이 필요합니다. README의 설정 안내를 확인하세요.</p>
+<p class="muted" id="connectionNote">Firebase 온라인 연결 설정이 완료됐어요.</p>
 </section>
 <section id="lobby" class="panel hidden"><h2>대기실</h2><p>방 코드</p><div style="font-size:38px;font-weight:1000;letter-spacing:6px" id="roomCode">------</div><p class="muted">친구에게 코드를 알려주세요. 상대가 들어오면 시작할 수 있어요.</p><div id="lobbyPlayers"></div><div class="row" style="margin-top:12px"><button class="primary" id="startBtn">게임 시작</button><button id="leaveBtn">나가기</button></div></section>
 <section id="play" class="panel hidden"><div class="top"><h2>🍒 할리갈리 대결</h2><span class="score" id="roundLabel"></span></div>
@@ -33,7 +33,16 @@ button,input{font:inherit}button{border:0;border-radius:14px;padding:12px 16px;f
 </main><div id="toast" class="toast hidden"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-const firebaseConfig = { apiKey:"PASTE_API_KEY", authDomain:"PASTE_PROJECT.firebaseapp.com", databaseURL:"https://PASTE_PROJECT-default-rtdb.firebaseio.com", projectId:"PASTE_PROJECT", appId:"PASTE_APP_ID" };
+const firebaseConfig = {
+  apiKey: "AIzaSyDkr8y-zOVScZ1wXgye4MS05_g4W_-tshc",
+  authDomain: "haligali-e08a3.firebaseapp.com",
+  databaseURL: "https://haligali-e08a3-default-rtdb.firebaseio.com",
+  projectId: "haligali-e08a3",
+  storageBucket: "haligali-e08a3.firebasestorage.app",
+  messagingSenderId: "942425677662",
+  appId: "1:942425677662:web:0b1a39be3c3cc82c7879cf",
+  measurementId: "G-80QTNXDTHK"
+};
 const configured = !Object.values(firebaseConfig).some(v=>String(v).includes("PASTE_"));
 let db=null, roomRef=null, roomCode="", isHost=false, myId=(Math.random().toString(36).slice(2)+Date.now().toString(36)), roomData=null, unsub=null;
 if(configured){firebase.initializeApp(firebaseConfig);db=firebase.database();document.getElementById('connectionNote').textContent='온라인 연결 준비 완료!';}
