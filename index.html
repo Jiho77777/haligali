@@ -88,13 +88,13 @@ $('flipBtn').onclick=async()=>{
   if(!data||data.status!=='playing'||data.turnPlayerId!==myId)return;
   const ids=Object.keys(data.players||{}),me=data.players[myId];
   if(!me||!me.deck||!me.deck.length)return;
-  const card=me.deck[0];
-  me.deck=me.deck.slice(1);
+  const card=me.deck.shift();
   me.pile=[...(me.pile||[]),card];
-  const next=ids[(ids.indexOf(myId)+1)%ids.length];
-  data.turnPlayerId=next;
+  const nextIds=ids.slice(ids.indexOf(myId)+1).concat(ids.slice(0,ids.indexOf(myId)+1));
+  const next=nextIds.find(id=>(data.players[id].deck||[]).length>0);
+  data.turnPlayerId=next||myId;
   data.turn=(data.turn||0)+1;
-  data.result='';
+  data.result=next ? '' : '모든 플레이어가 카드를 공개했어요. 벨을 확인하세요!';
   return data;
  });
 };
@@ -113,18 +113,32 @@ $('bellBtn').onclick=async()=>{
     p.pile=[];
    });
    winner.deck=[...(winner.deck||[]),...collected];
-   data.result=winner.name+'이(가) 종을 정확히 울렸어요! 상대방의 공개 카드까지 모두 가져갔어요! 🎉';
+   Object.values(data.players).forEach(p=>{p.active=(p.id===myId)||(p.deck||[]).length>0;});
+   const survivors=Object.values(data.players).filter(p=>p.active);
    data.lastWinner=myId;
    won=true;
+   if(survivors.length===1){
+    data.status='finished';
+    data.winnerId=myId;
+    data.result='🏆 '+winner.name+' 승리! 마지막까지 카드를 지켰어요!';
+   }else{
+    data.result=winner.name+'이(가) 종을 정확히 울렸어요! 공개된 카드를 모두 가져갔어요! 🎉';
+   }
   }else{
    wrong=true;
    data.result='아직 같은 과일 합계가 5개가 아니에요!';
    const p=data.players&&data.players[myId];
    if(p&&p.deck&&p.deck.length)p.deck=p.deck.slice(1);
+   if(p&&!(p.deck||[]).length&&!(p.pile||[]).length)p.active=false;
+   const survivors=Object.values(data.players).filter(p=>p.active!==false&&((p.deck||[]).length||(p.pile||[]).length));
+   if(survivors.length===1){
+    const last=survivors[0];data.status='finished';data.winnerId=last.id;
+    data.result='🏆 '+last.name+' 승리! 마지막 남은 플레이어예요!';
+   }
   }
   return data;
  });
- if(won){coins+=10;save();toast('정답! 모든 공개 카드 더미를 가져왔어요! 🪙 +10')}
+ if(won&&roomData?.lastWinner===myId){coins+=10;save();toast(roomData.status==='finished'?'게임 우승! 🏆 코인 +10':'정답! 공개 카드를 모두 가져왔어요! 🪙 +10')}
  else if(wrong)toast('아직 5개가 아니에요! 카드 1장을 잃었어요.');
 };
 $('leaveBtn').onclick=$('exitGameBtn').onclick=async()=>{if(roomRef){if(roomData?.players?.[myId])await roomRef.child('players/'+myId).remove();if(isHost)await roomRef.remove();roomRef=null}show('home')};
